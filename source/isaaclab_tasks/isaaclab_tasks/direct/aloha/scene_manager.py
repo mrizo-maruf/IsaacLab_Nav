@@ -2,9 +2,12 @@ import torch
 import math
 import random
 import json
+import numpy as np
 from collections import defaultdict
 from tabulate import tabulate
 import importlib.util
+from .vl_sat_manager import VLSAT_Predictor
+
 # Импортируем обновленные, векторизованные стратегии
 # from .placement_strategies import PlacementStrategy, GridPlacement, OnSurfacePlacement # Эти классы остаются как в предыдущем ответе
 def import_class_from_path(module_path, class_name):
@@ -66,6 +69,13 @@ class SceneManager:
         self.discrete_angles = torch.arange(0, 2 * math.pi, angle_step, device=self.device)
         self.candidate_vectors = torch.stack([torch.cos(self.discrete_angles), torch.sin(self.discrete_angles)], dim=1)
         # Assign object IDs based on name
+        
+        model_path="/workspace/isaaclab/3dssg_best_ckpt"
+        config_path="/workspace/isaaclab/vlsat_inference/config/mmgnet.json"
+        rel_list_path="/workspace/isaaclab/vlsat_inference/data/3DSSG_subset/relations.txt"
+        
+        # Initialize VL-SAT model (should be done once, consider moving to __init__)
+        self.vlsat_predictor = VLSAT_Predictor(config_path, model_path, rel_list_path)
 
     
     def update_prims(self):
@@ -103,7 +113,6 @@ class SceneManager:
         # for i in env_ids:
         #     self.print_graph_info(i)
         self.chose_active_goal_state(env_ids)
-
 
     def _initialize_object_data(self):
         """Заполняет метаданные об объектах и их начальные/дефолтные состояния."""
@@ -485,9 +494,8 @@ class SceneManager:
             for i in env_ids:
                 self.print_graph_info(i)
 
-    def get_graph_obs(self, env_ids=None) -> dict[str, torch.Tensor]:
+    def get_graph_obs(self, env_ids=None):
         """Returns a dictionary with full tensorized graph representation for observations.
-        
         - node_features: tensor (num_envs, num_objects, 14) - per object: [pos(3), size(3), radius(1), color(3), id(1), active(1), parent_id(1), level(1)].
         - edge_features: tensor (num_envs, num_objects, 6) - per possible edge (from child to parent): [exists(1), z_diff(1), level_diff(1), dist(1), color_diff_norm(1), id_diff(1)]; 0 if no edge.
         """
@@ -547,3 +555,333 @@ class SceneManager:
         edge_features = torch.cat([edge_exists, z_diff, level_diff, dist, color_diff_norm, id_diff], dim=-1)  # (num_selected, num_objects, 6)
         
         return {"node_features": node_features, "edge_features": edge_features}
+
+    def build_active_point_clouds(
+        self, 
+        env_id: int, 
+        resolution=(16, 16, 16), 
+        world: bool = False, 
+        env_origin=None, 
+        surface_only: bool = False, 
+        as_numpy: bool = True
+        ):
+        
+        """
+        Build axis-aligned grid point clouds for all ACTIVE objects in the given environment.
+        Points are sampled inside each object's AABB defined by center `positions[env_id, i]`
+        and size `sizes[0, i]`.
+        - resolution: int or (nx, ny, nz) tuple, number of samples per axis (min 2 each).
+        - world: if True, adds `env_origin` to shift local coords to world coords.
+        - env_origin: 3-vector (tensor/list/np) required when world=True.
+        - surface_only: if True, keep only surface voxels (hollow box); otherwise fill volume.
+        - as_numpy: if True, return numpy arrays; else return torch tensors on CPU.
+        Returns: dict { object_index(int): (M_i, 3) array/tensor } for all active objects.
+        """
+        
+        if env_id < 0 or env_id >= self.num_envs:
+            raise ValueError(f"env_id {env_id} out of range [0, {self.num_envs - 1}]")
+
+        # Determine resolution per axis
+        if isinstance(resolution, int):
+            nx = ny = nz = int(max(2, resolution))
+        else:
+            if len(resolution) != 3:
+                raise ValueError("resolution must be int or length-3 tuple")
+            nx = max(2, int(resolution[0]))
+            ny = max(2, int(resolution[1]))
+            nz = max(2, int(resolution[2]))
+
+        active_mask = self.active[env_id]
+        idxs = torch.nonzero(active_mask, as_tuple=False).squeeze(-1)
+        if idxs.numel() == 0:
+            return []
+
+        result = []
+        dev = self.device
+
+        # Prepare optional world shift
+        if world:
+            if env_origin is None:
+                raise ValueError("env_origin must be provided when world=True")
+            if torch.is_tensor(env_origin):
+                origin = env_origin.to(device=dev, dtype=torch.float32)
+            else:
+                origin = torch.tensor(env_origin, device=dev, dtype=torch.float32)
+        else:
+            origin = None
+
+        for i in idxs.tolist():
+            center = self.positions[env_id, i].to(dev)
+            size = self.sizes[0, i].to(dev)
+
+            # Skip degenerate sizes
+            if (size <= 0).any():
+                continue
+
+            half = 0.5 * size
+            x = torch.linspace(center[0] - half[0], center[0] + half[0], steps=nx, device=dev)
+            y = torch.linspace(center[1] - half[1], center[1] + half[1], steps=ny, device=dev)
+            z = torch.linspace(center[2] - half[2], center[2] + half[2], steps=nz, device=dev)
+
+            X, Y, Z = torch.meshgrid(x, y, z, indexing="ij")
+            pts = torch.stack([X.reshape(-1), Y.reshape(-1), Z.reshape(-1)], dim=1)
+
+            if surface_only:
+                # Keep only the boundary voxels
+                epsx = (x[1] - x[0]) * 0.5 if nx > 1 else 1e-6
+                epsy = (y[1] - y[0]) * 0.5 if ny > 1 else 1e-6
+                epsz = (z[1] - z[0]) * 0.5 if nz > 1 else 1e-6
+                minx, maxx = center[0] - half[0], center[0] + half[0]
+                miny, maxy = center[1] - half[1], center[1] + half[1]
+                minz, maxz = center[2] - half[2], center[2] + half[2]
+                mask_surface = (
+                    torch.isclose(X, minx, atol=epsx)
+                    | torch.isclose(X, maxx, atol=epsx)
+                    | torch.isclose(Y, miny, atol=epsy)
+                    | torch.isclose(Y, maxy, atol=epsy)
+                    | torch.isclose(Z, minz, atol=epsz)
+                    | torch.isclose(Z, maxz, atol=epsz)
+                ).reshape(-1)
+                pts = pts[mask_surface]
+
+            if world:
+                pts = pts + origin
+
+            # print(f"DEBUG: obj i={i}, type: {type(i)}")
+            result.append(pts.cpu().numpy() if as_numpy else pts.cpu())
+        # print(f"DEBUG: Generted point clouds for {len(result)} active objects in env {env_id}")
+        return result
+
+    def group_pool_project(self, vecs, proj_k=32, mode='max'):
+        """
+        Deterministic projection of [M, 512] -> [M, proj_k] by grouping 512 dims into proj_k groups
+        and pooling per-group.
+        mode: 'mean' | 'max' | 'l2' | 'median' | 'subsample' | 'dct'
+        """
+        M, D = vecs.shape
+        assert D == 512, "expected input dim 512"
+        assert 512 % proj_k == 0 or mode == 'dct' or mode == 'subsample', "choose proj_k dividing 512 for group pooling"
+        if mode == 'dct':
+            # DCT-based projection: compute DCT along last axis and take first proj_k coefficients
+            # using scipy.fftpack.dct would be easiest, but to stay torch-only, use FFT-based DCT-II approx:
+            # We'll use numpy's real DCT via scipy if available, else fallback to FFT-ish approx (simple).
+            arr = vecs.cpu().numpy()  # deterministic; assumes small M, else implement torch dct
+            coeffs = []
+            for i in range(M):
+                # simple numpy DCT-II via np.fft (approx) - okay for deterministic demo
+                x = arr[i]
+                # use np.fft.rfft on mirrored signal (simple trick) -> not exact DCT but deterministic
+                y = np.fft.rfft(np.concatenate([x, x[::-1]]))
+                # take first proj_k real parts
+                coeffs.append(np.real(y[:proj_k]))
+            return torch.tensor(np.stack(coeffs), dtype=vecs.dtype, device=vecs.device)
+
+        if mode == 'subsample':
+            step = 512 // proj_k
+            return vecs[:, ::step][:, :proj_k]  # take every `step`-th dim
+
+        # grouping
+        g = 512 // proj_k
+        reshaped = vecs.view(M, proj_k, g)  # [M, proj_k, g]
+        if mode == 'mean':
+            return reshaped.mean(dim=2)  # [M, proj_k]
+        elif mode == 'max':
+            return reshaped.max(dim=2).values
+        elif mode == 'median':
+            return reshaped.median(dim=2).values
+        elif mode == 'l2':
+            return torch.sqrt((reshaped ** 2).sum(dim=2) + 1e-12)
+        else:
+            raise ValueError("mode must be one of 'mean','max','median','l2','subsample','dct'")
+
+    def topk_pool_project_flatten_zero_pad(self, edges,
+                                        proj_k=32,
+                                        keep_k=16,
+                                        score_mode='norm',
+                                        pool_mode='max',
+                                        normalize_before_score=False,
+                                        append_edge_count=False,
+                                        append_mask=False):
+        """edges: [E, 512] tensor
+        Returns: flattened deterministic obs vector length (keep_k*proj_k + extras)
+        Steps:
+        1) score edges (L2 norm if score_mode='norm')
+        2) select top-M (M = min(E, keep_k)), sorted desc
+        3) project each selected via group pooling (no learning)
+        4) zero-pad to keep_k rows
+        5) flatten in score order
+        6) optionally append mask or edge_count (deterministic) """
+        device = edges.device
+        E = edges.shape[0]
+        if E == 0:
+            base = torch.zeros(keep_k * proj_k, device=device, dtype=edges.dtype)
+            extras = []
+            if append_mask:
+                extras.append(torch.zeros(keep_k, device=device, dtype=edges.dtype))
+            if append_edge_count:
+                extras.append(torch.tensor([0.0], device=device, dtype=edges.dtype))
+            return torch.cat([base] + extras) if extras else base
+
+        if normalize_before_score:
+            denom = edges.norm(p=2, dim=-1, keepdim=True).clamp_min(1e-8)
+            edges_for_score = edges / denom
+        else:
+            edges_for_score = edges
+
+        # 1) score edges
+        if score_mode == 'norm':
+            scores = edges_for_score.norm(p=2, dim=-1)
+        else:
+            raise ValueError("only 'norm' score_mode supported in deterministic pipeline")
+
+        # 2) top-K
+        
+        # print(f"DEBUG keep_k = {keep_k}, E = {E}, type: {type(E)}")
+        M = min(keep_k, E)
+        topk = torch.topk(scores, k=M, largest=True, sorted=True)
+        top_idx = topk.indices  # [M]
+
+        # 3) gather selected and project via pooling
+        selected = edges[top_idx]  # [M, 512]
+        projected = self.group_pool_project(selected, proj_k=proj_k, mode=pool_mode)  # [M, proj_k]
+
+        # 4) zero-pad rows if needed
+        if M < keep_k:
+            pad_n = keep_k - M
+            pad_block = torch.zeros(pad_n, proj_k, device=device, dtype=projected.dtype)
+            projected = torch.cat([projected, pad_block], dim=0)  # [keep_k, proj_k]
+
+        # 5) flatten
+        flattened = projected.reshape(-1)  # [keep_k * proj_k]
+
+        extras = []
+        if append_mask:
+            mask = torch.zeros(keep_k, device=device, dtype=edges.dtype)
+            mask[:M] = 1.0
+            extras.append(mask)
+        if append_edge_count:
+            extras.append(torch.tensor([float(M)], device=device, dtype=edges.dtype))
+
+        return torch.cat([flattened] + extras) if extras else flattened
+
+    def get_vl_sat_edges(self, pcds):
+        # Get: point clouds
+        # Return: [N_edges, 512] tensor of edges from VL-SAT model.
+        
+        obj_points, obj_2d_feats, edge_indices, descriptor, batch_ids = self.vlsat_predictor.preprocess_poinclouds(
+            pcds,
+            self.vlsat_predictor.config.dataset.num_points
+        )
+        
+        # # 2 Pass point clouds to VL-SAT to get edges
+        predicted_relations, edge_feat_3d = self.vlsat_predictor.predict_relations(obj_points, obj_2d_feats, edge_indices, descriptor, batch_ids)
+        
+        
+        # tracking_ids = [i for i in range(len(pcds))]
+        # timestamps = ["001539" for i in range(len(pcds))]
+        # class_names = [f"class {i}" for i in range(len(pcds))]
+        
+        # saved_relations = self.vlsat_predictor.save_relations(tracking_ids, timestamps, class_names, predicted_relations, edge_indices)
+
+        # with open("/workspace/isaaclab/output/scenegraphs/saved_relations.json", "w") as f:
+        #     json.dump(saved_relations, f, indent=4)
+
+        # print("Saved to output/scenegraphs/saved_relations.json")
+    
+        
+        # return dummy tensor for testing
+        # edge_feat_3d = torch.randn(len(pcds), 512, device=self.device)
+        # return edge_feat_3d
+        
+        
+        # print(f"DEBUG VL-SAT edges shape: {edge_feat_3d.shape}, type: {type(edge_feat_3d)}, pcds len: {len(pcds)}")
+        # return edges
+        return edge_feat_3d
+    
+    def get_graph_emb_vlsat(self, env_ids: torch.Tensor, proj_k=32, keep_k=16, score_mode='norm', pool_mode='max'):
+        """
+        Returns scene graph embedding via pooling for SG with VL-SAT edges for multiple envs.
+        
+        Args:
+            env_ids: tensor of environment IDs to process
+            proj_k: projection dimension for edge features (default: 32)
+            keep_k: number of top edges to keep per scene (default: 16)
+            score_mode: scoring method for edge selection (default: 'norm')
+            pool_mode: pooling method for projection (default: 'max')
+        
+        Returns:
+            torch.Tensor: scene embeddings of shape (len(env_ids), keep_k * proj_k + extras)
+        """
+        # print(f"DEBUG: get_graph_emb_vlsat called with env_ids = {env_ids}, type = {type(env_ids)}")
+        num_envs = len(env_ids)
+        
+        device = self.device
+    
+        
+        # Process each environment
+        all_embeddings = []
+        
+        for i, env_id in enumerate(env_ids):
+            env_id_item = env_id.item()
+            
+            # 1. Build point clouds for current environment
+            pcds = self.build_active_point_clouds(
+                env_id=env_id_item, 
+                resolution=(16, 16, 16), 
+                world=False, 
+                env_origin=None, 
+                surface_only=False, 
+                as_numpy=False
+            )
+            
+            # print(f"DEBUG: gen pcds type list = {type(pcds)}")
+            
+            if len(pcds) == 0:
+                # No active objects in this environment - return zero embedding
+                embedding_size = keep_k * proj_k + 17
+                zero_embedding = torch.zeros(embedding_size, device=device, dtype=torch.float32)
+                all_embeddings.append(zero_embedding)
+                continue
+            
+            # 2. Pass point clouds to VL-SAT to get edges
+            try:
+                predicted_relations = self.get_vl_sat_edges(pcds)
+                
+                # print(f"DEBUG after get_vl_sat_edges")
+                # Convert to tensor if needed
+                if not torch.is_tensor(predicted_relations):
+                    predicted_relations = torch.tensor(predicted_relations, device=device, dtype=torch.float32)
+                elif predicted_relations.device != device:
+                    predicted_relations = predicted_relations.to(device)
+                    
+            except Exception as e:
+                print(f"[WARNING] VL-SAT failed for env {env_id_item}: {e}")
+                # Fallback to zero embedding
+                embedding_size = keep_k * proj_k + 17
+                zero_embedding = torch.zeros(embedding_size, device=device, dtype=torch.float32)
+                all_embeddings.append(zero_embedding)
+                continue
+            
+            # 3. Pass edges to topk_pool_project_flatten_zero_pad to get fixed size embedding
+            scene_embedding = self.topk_pool_project_flatten_zero_pad(
+                predicted_relations,
+                proj_k=proj_k,
+                keep_k=keep_k,
+                score_mode=score_mode,
+                pool_mode=pool_mode,
+                normalize_before_score=False,
+                append_edge_count=True,
+                append_mask=True
+            )
+            
+            # dummy scene_embedding for testing
+            # scene_embedding = torch.randn(keep_k * proj_k + 2, device=device)
+            
+            # print(f"DEBUG scene embedding shape: {scene_embedding.shape}, type: {type(scene_embedding)}")
+            
+            all_embeddings.append(scene_embedding)
+        
+        # Stack all embeddings into a single tensor
+        scene_embeddings = torch.stack(all_embeddings, dim=0)  # (num_envs, embedding_dim)
+        
+        return scene_embeddings

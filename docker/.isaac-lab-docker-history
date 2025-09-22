@@ -1,0 +1,125 @@
+ls
+./isaaclab.sh -p -c "import skrl, os; print(skrl.__file__)"
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+pip install tabulate
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+pip install comet_ml
+get_graph_embedding
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+nvidia-smi
+nvidai-smi
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+nvidi-smi
+nvidia-smi
+cd /isaac-sim/
+ls
+nvidi-smi
+nvidia-smi
+nvidi-smi
+nvidia-smi
+./runheadless.sh -v
+nvidi-smi
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+ls
+git clone https://github.com/mrizo-maruf/vlsat_inference.git
+cd vlsat_inference/
+git status
+git restore .
+git status
+ls
+./isaaclab.sh -p ./vlsat_inference/test_vl.py 
+ls
+./isaaclab.sh -p ./vlsat_inference/test_vl.py 
+nvidia-smi
+python -c "import torch; print(torch.__version__)"
+./isaaclab.sh -p -c "import torch; print(torch.__version__)"
+pip install pytorch3d
+python3 --version
+pip install fvcore iopath
+pip install --no-cache-dir pytorch3d -f https://dl.fbaipublicfiles.com/pytorch3d/packaging/wheels/py310_cu128_torch2.7/download.html
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install --upgrade pip setuptools wheel ninja
+sudo apt-get update
+sudo apt-get install -y libgl1-mesa-dev libglib2.0-0 ninja-build
+apt-get install -y libgl1-mesa-dev libglib2.0-0 ninja-build
+cd ..
+ls
+git clone https://github.com/facebookresearch/pytorch3d.git
+cd pytorch3d
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install -e .
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install --upgrade pip setuptools wheel ninja
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install numpy
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install torch --no-index
+cd /workspace/pytorch3d
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install -e . --no-build-isolation
+cd ../isaaclab/
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install numpy filelock typing_extensions
+cd /workspace/pytorch3d
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install -e . --no-build-isolation
+export PYTHONPATH=/isaac-sim/kit/python/lib/python3.10/site-packages:$PYTHONPATH
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python3 -m pip install -e . --no-build-isolation
+/workspace/isaaclab/_isaac_sim/python.sh -m pip --version
+cd ../isaaclab/
+/workspace/isaaclab/_isaac_sim/python.sh -m pip install --force-reinstall     torch==2.4.1+cu124 torchvision==0.19.1+cu124     --index-url https://download.pytorch.org/whl/cu124
+/workspace/isaaclab/_isaac_sim/python.sh -m pip install "git+https://github.com/facebookresearch/pytorch3d.git@stable"
+./isaaclab.sh -p ./vlsat_inference/test_vl.py 
+/workspace/isaaclab/_isaac_sim/python.sh -m pip install numpy==1.25.2 --force-reinstall
+./isaaclab.sh -p ./vlsat_inference/test_vl.py 
+/workspace/isaaclab/_isaac_sim/python.sh -c "import torch; print(torch.__version__, torch.version.cuda)"
+pip install torch-geometric
+./isaaclab.sh -p ./vlsat_inference/test_vl.py 
+pip install git+https://github.com/openai/CLIP.git
+./isaaclab.sh -p ./vlsat_inference/test_vl.py 
+apt-get install -y python3-tk
+apt-get update && apt-get install -y tk-dev tcl-dev libx11-dev libxext-dev
+/workspace/isaaclab/_isaac_sim/python.sh -m pip install tk
+apt-get install -y python3-tk
+./isaaclab.sh -p ./vlsat_inference/test_vl.py 
+apt-get update && apt-get install -y tk-dev tcl-dev libx11-dev libxext-dev
+/workspace/isaaclab/_isaac_sim/python.sh -m pip install tk
+./isaaclab.sh -p ./vlsat_inference/test_vl.py 
+./isaaclab.sh -p ./source/isaaclab_tasks/isaaclab_tasks/direct/aloha/test.py 
+pwd
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 64 --enable_cameras --headless --checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-15_16-48-21_ppo_torch_SAC/checkpoints/agent_34000.pt
+/workspace/isaaclab/_isaac_sim/kit/python/bin/python -m pip install safetensors
+./isaaclab.sh -p -m pip install safetensors
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 64 --enable_cameras --headless --checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-15_16-48-21_ppo_torch_SAC/checkpoints/agent_34000.pt
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless --checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-15_16-48-21_ppo_torch_SAC/checkpoints/agent_34000.pt
+df -h
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+nvidia-smi
+ps -f -p 3511223
+ls -l /proc/3511223/cwd
+lsof -p 3511223 | less
+pstree -sp 3511223
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+python3 -c "import torch; print(torch.__version__)"
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+nvidia-smi
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+pwd
+ls
+mkdit output
+mkdir output
+cd output
+mkdir scenegraphs
+cd ..
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/play.py --task Isaac-Aloha-Direct-v0 --algorithm SAC --num_envs 2 --checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-16_01-50-18_ppo_torch_SAC/checkpoints/agent_39000.pt --enable_cameras --video --video_length 1024
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/play.py --task Isaac-Aloha-Direct-v0 --algorithm SAC --num_envs 2 --checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-16_01-50-18_ppo_torch_SAC/checkpoints/agent_39000.pt --enable_cameras --video --video_length 1024 --headless
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/play.py --task Isaac-Aloha-Direct-v0 --algorithm SAC --num_envs 2 --checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-16_01-50-18_ppo_torch_SAC/checkpoints/agent_39000.pt --enable_cameras --headless
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/play.py --task Isaac-Aloha-Direct-v0 --algorithm SAC --num_envs 2 -8 checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-16_01-50-18_ppo_torch_SAC/checkpoints/agent_39000.pt --enable_cameras --headless
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/play.py --task Isaac-Aloha-Direct-v0 --algorithm SAC --num_envs 8 checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-16_01-50-18_ppo_torch_SAC/checkpoints/agent_39000.pt --enable_cameras --headless
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/play.py --task Isaac-Aloha-Direct-v0 --algorithm SAC --num_envs 8 --checkpoint /workspace/isaaclab/logs/skrl/aloha/2025-09-16_01-50-18_ppo_torch_SAC/checkpoints/agent_39000.pt --enable_cameras --headless
+df- h
+df -h
+./isaaclab.sh -p scripts/reinforcement_learning/skrl/train.py --task Isaac-Aloha-Direct-v0 --num_envs 32 --enable_cameras --headless

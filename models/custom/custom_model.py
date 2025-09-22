@@ -71,11 +71,11 @@ class CustomCritic(DeterministicMixin, Model):
         self.num_observations = self.img_dim# + (self.num_objects * self.node_dim) + (self.num_objects * self.edge_dim)
         self.num_actions = self.num_actions
         self.net = nn.Sequential(
-            nn.Linear(self.num_observations + self.num_actions, 256),  # 72 + 8 = 80
+            nn.Linear(self.num_observations + self.num_actions, 512),  # 72 + 8 = 80
             nn.ELU(),
-            nn.Linear(256, 128),
+            nn.Linear(512, 256),
             nn.ELU(),
-            nn.Linear(128, 1)
+            nn.Linear(256, 1)
         ).to(device)
 
     def compute(self, inputs, role):
