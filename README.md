@@ -49,4 +49,4 @@ Asset directories should look like this:
         └── scenes_sber_kitchen_for_BBQ
             ├── kitchen_new_simple.usd
             └── table
-```
+```# IsaacLab_Nav
